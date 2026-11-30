@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hear a Line Chart</title>
+<style>
+  :root { --ink: #1d1b33; --muted: #5b5873; --line: #dcdaea; --soft: #f4f3fa;
+          --coral: #e2574c; --violet: #6c5ce7; --code-bg: #1d1b33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink);
+         background: #ffffff; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 18px 28px;
+           border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 26px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; }
+  nav button { font: inherit; font-size: 16px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+               border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  nav button[aria-current="step"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .hint { margin-left: auto; color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; padding: 22px 28px; }
+  @media (max-width: 700px) { main { grid-template-columns: 1fr; } main > section:last-child { order: -1; } .hint { display: none; } }
+  .panel-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+                 color: var(--coral); margin: 0 0 8px; }
+  pre { margin: 0; background: var(--code-bg); color: #f1effa; border-radius: 12px; padding: 18px 20px;
+        font: clamp(11px, 1.2vw + 1px, 17px)/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .c { color: #9c98c4; font-style: italic; } .s { color: #f4a261; } .n { color: #7ee0c3; }
+  .k { color: #b5a8ff; } .f { color: #ff8a80; }
+  #intro h2 { margin: 0 0 6px; font-size: 24px; }
+  #intro p { margin: 0 0 6px; font-size: 17px; line-height: 1.45; }
+  #intro .listen { color: var(--muted); }
+  svg { width: 100%; height: auto; background: var(--soft); border-radius: 12px; margin-top: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  .controls button { font: inherit; font-size: 17px; padding: 10px 18px; border-radius: 8px; cursor: pointer;
+                     border: 1px solid var(--line); background: #fff; }
+  #play { background: var(--coral); border-color: var(--coral); color: #fff; font-weight: 600; }
+  #play:disabled { opacity: .35; cursor: default; }
+  #now { margin-top: 12px; font-size: 22px; font-variant-numeric: tabular-nums; min-height: 1.4em; font-weight: 600; }
+  label { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hear a Line Chart</h1>
+  <nav id="steps" aria-label="Demo steps">
+    <button data-step="0">0 · The data</button>
+    <button data-step="1">1 · Naive</button>
+    <button data-step="2">2 · Musical</button>
+    <button data-step="3">3 · Context</button>
+  </nav>
+  <span class="hint">← → change step · Space plays</span>
+</header>
+
+<main>
+  <section>
+    <p class="panel-label" id="codeLabel">The code</p>
+    <pre><code id="code"></code></pre>
+  </section>
+  <section>
+    <div id="intro"></div>
+    <svg id="chart" viewBox="0 0 800 320" role="img" aria-label="Line chart of global temperature anomaly, 1880 to 2025"></svg>
+    <div class="controls">
+      <button id="play">▶ Play</button>
+      <button id="stop">Stop</button>
+      <label>Length <input id="duration" type="range" min="5" max="30" value="12"> <span id="durLabel">12 s</span></label>
+    </div>
+    <div id="now" aria-live="polite"></div>
+  </section>
+</main>
+
+<script>
+// ===== The data: NASA GISTEMP v4, global annual mean (J-D), °C vs 1951-1980 =====
+const DATA = [
+  [1880,-0.17], [1881,-0.09], [1882,-0.11], [1883,-0.18], [1884,-0.28], [1885,-0.33], [1886,-0.31], [1887,-0.36],
+  [1888,-0.18], [1889,-0.11], [1890,-0.36], [1891,-0.22], [1892,-0.27], [1893,-0.31], [1894,-0.30], [1895,-0.23],
+  [1896,-0.11], [1897,-0.11], [1898,-0.28], [1899,-0.18], [1900,-0.08], [1901,-0.16], [1902,-0.28], [1903,-0.37],
+  [1904,-0.47], [1905,-0.26], [1906,-0.22], [1907,-0.38], [1908,-0.42], [1909,-0.48], [1910,-0.44], [1911,-0.44],
+  [1912,-0.37], [1913,-0.34], [1914,-0.15], [1915,-0.14], [1916,-0.36], [1917,-0.46], [1918,-0.30], [1919,-0.27],
+  [1920,-0.27], [1921,-0.18], [1922,-0.28], [1923,-0.26], [1924,-0.27], [1925,-0.22], [1926,-0.11], [1927,-0.22],
+  [1928,-0.20], [1929,-0.36], [1930,-0.15], [1931,-0.09], [1932,-0.16], [1933,-0.28], [1934,-0.13], [1935,-0.20],
+  [1936,-0.15], [1937,-0.03], [1938,0.00], [1939,-0.02], [1940,0.12], [1941,0.18], [1942,0.06], [1943,0.09],
+  [1944,0.20], [1945,0.09], [1946,-0.07], [1947,-0.03], [1948,-0.11], [1949,-0.11], [1950,-0.17], [1951,-0.07],
+  [1952,0.01], [1953,0.08], [1954,-0.13], [1955,-0.14], [1956,-0.19], [1957,0.05], [1958,0.06], [1959,0.03],
+  [1960,-0.02], [1961,0.06], [1962,0.03], [1963,0.05], [1964,-0.20], [1965,-0.11], [1966,-0.06], [1967,-0.02],
+  [1968,-0.08], [1969,0.05], [1970,0.03], [1971,-0.08], [1972,0.01], [1973,0.16], [1974,-0.07], [1975,-0.01],
+  [1976,-0.10], [1977,0.18], [1978,0.07], [1979,0.16], [1980,0.26], [1981,0.32], [1982,0.14], [1983,0.31],
+  [1984,0.16], [1985,0.12], [1986,0.18], [1987,0.32], [1988,0.39], [1989,0.27], [1990,0.45], [1991,0.41],
+  [1992,0.22], [1993,0.23], [1994,0.31], [1995,0.45], [1996,0.33], [1997,0.47], [1998,0.61], [1999,0.38],
+  [2000,0.39], [2001,0.53], [2002,0.63], [2003,0.62], [2004,0.53], [2005,0.68], [2006,0.64], [2007,0.66],
+  [2008,0.54], [2009,0.66], [2010,0.72], [2011,0.61], [2012,0.65], [2013,0.67], [2014,0.75], [2015,0.89],
+  [2016,1.01], [2017,0.91], [2018,0.85], [2019,0.98], [2020,1.01], [2021,0.85], [2022,0.89], [2023,1.17],
+  [2024,1.28], [2025,1.18]];
+const years  = DATA.map(d => d[0]);
+const values = DATA.map(d => d[1]);
+const MIN = Math.min(...values);
+const MAX = Math.max(...values);
+function normalize(v) { return (v - MIN) / (MAX - MIN); }  // 0..1
+
+// ===== Shared audio plumbing =====
+let ctx = null;      // AudioContext, created on the first click (browser autoplay rule)
+let session = null;  // one gain node per playback, so Stop cuts everything at once
+
+// One note: oscillator -> gain (fade in/out, avoids clicks) -> stereo panner -> session
+function playTone(freq, start, length, { type = "sine", volume = 0.2, pan = 0 } = {}) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const panner = ctx.createStereoPanner();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  panner.pan.value = pan;
+  osc.connect(gain).connect(panner).connect(session);
+  osc.start(start);
+  osc.stop(start + length + 0.05);
+}
+
+// ===== Method 1: naive =====
+function linearHz(v) {
+  // value -> 0..1 -> 200..1000 Hz, in a straight line
+  return 200 + normalize(v) * 800;
+}
+
+function playNaive(t0, total) {
+  // ONE oscillator glides through every value
+  const step = total / values.length;
+  const osc = ctx.createOscillator();
+  osc.frequency.setValueAtTime(linearHz(values[0]), t0);
+  values.forEach((v, i) => {
+    osc.frequency.linearRampToValueAtTime(
+      linearHz(v), t0 + i * step);
+  });
+  const gain = ctx.createGain();
+  gain.gain.value = 0.15;
+  osc.connect(gain).connect(session);
+  osc.start(t0);
+  osc.stop(t0 + total);
+}
+
+// ===== Method 2: musical =====
+function pentatonicHz(v) {
+  // A major pentatonic: semitones above the root
+  const SCALE = [0, 2, 4, 7, 9];
+  const ROOT = 220;  // A3
+
+  // value -> one of 11 steps (2 octaves x 5 notes)
+  const i = Math.round(normalize(v) * 10);
+  const octave = Math.floor(i / 5);
+  const semitones = 12 * octave + SCALE[i % 5];
+
+  // pitch is heard as ratios: multiply, don't add
+  return ROOT * 2 ** (semitones / 12);
+}
+
+function playMusical(t0, total) {
+  // one short note per year
+  const step = total / values.length;
+  values.forEach((v, i) => {
+    playTone(pentatonicHz(v), t0 + i * step, step * 0.9,
+             { type: "triangle", volume: 0.25 });
+  });
+}
+
+// ===== Method 3: context =====
+function playContext(t0, total) {
+  const step = total / values.length;
+
+  // y-axis zero line: a quiet steady tone at 0 °C
+  playTone(pentatonicHz(0), t0, total, { volume: 0.05 });
+
+  values.forEach((v, i) => {
+    const t = t0 + i * step;
+    // time moves from the left speaker to the right
+    const pan = -0.8 + 1.6 * i / (values.length - 1);
+    playTone(pentatonicHz(v), t, step * 0.9,
+             { type: "triangle", volume: 0.25, pan });
+
+    // x-axis gridlines: a short tick every decade
+    if (years[i] % 10 === 0) {
+      playTone(2000, t, 0.03,
+               { type: "square", volume: 0.04, pan });
+    }
+  });
+}
+
+// ===== Steps: what the audience sees =====
+const fmt = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + " °C";
+const dataPreview = [
+  "const DATA = [",
+  "  // [year, °C above/below the 1951-1980 average]",
+  ...DATA.slice(0, 3).map(d => `  [${d[0]}, ${d[1].toFixed(2)}],`),
+  `  // ... ${DATA.length - 6} more years ...`,
+  ...DATA.slice(-3).map(d => `  [${d[0]}, ${d[1].toFixed(2)}],`),
+  "];",
+  "",
+  "const MIN = Math.min(...values);  // " + MIN.toFixed(2) + " (1909)",
+  "const MAX = Math.max(...values);  // " + MAX.toFixed(2) + " (2024)",
+  "",
+  "// Every method starts by scaling a value to 0..1",
+  normalize.toString(),
+].join("\n");
+
+const STEPS = [
+  { label: "The data",
+    code: () => dataPreview,
+    intro: `<h2>Global temperature, 1880–2025</h2>
+      <p>NASA GISTEMP v4: one value per year, in °C above or below the 1951–1980 average (the dashed line).</p>
+      <p class="listen">${DATA.length} years · coldest 1909 · hottest 2024 · last year below average: 1976</p>` },
+  { label: "Method 1 · Naive", mode: playNaive,
+    code: () => [linearHz, playNaive].map(f => f.toString()).join("\n\n"),
+    intro: `<h2>1 · Naive: value → Hz in a straight line</h2>
+      <p>One oscillator glides from 200 Hz (coldest) to 1000 Hz (hottest).</p>
+      <p class="listen">Listen for: can you tell how much it rose, or when?</p>` },
+  { label: "Method 2 · Musical", mode: playMusical,
+    code: () => [pentatonicHz, playMusical].map(f => f.toString()).join("\n\n"),
+    intro: `<h2>2 · Musical: snap to a scale</h2>
+      <p>Each year is a short note on one of 11 pentatonic notes, A3 to A5.</p>
+      <p class="listen">Listen for: steps you can count; it wanders, then climbs.</p>` },
+  { label: "Method 3 · Context", mode: playContext,
+    code: () => playContext.toString() + "\n\n// pentatonicHz() is the same as in method 2",
+    intro: `<h2>3 · Context: give the ear axes</h2>
+      <p>A tick every decade (x gridlines) and a steady tone at 0 °C (the zero line).</p>
+      <p class="listen">Listen for: when does the melody rise above the steady tone and stay there?</p>` },
+];
+
+// Minimal syntax highlighting for the code panel.
+function highlight(src) {
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return src.split("\n").map(line => {
+    const at = line.indexOf("//");
+    const code = at >= 0 ? line.slice(0, at) : line;
+    const comment = at >= 0 ? line.slice(at) : "";
+    const body = esc(code).replace(
+      /("[^"]*")|\b(const|let|function|return|if|forEach|new)\b|\b(\d+(?:\.\d+)?)\b|\b(linearHz|pentatonicHz|playTone|playNaive|playMusical|playContext|normalize)\b/g,
+      (m, s, k, n, f) => s ? `<span class="s">${s}</span>` : k ? `<span class="k">${k}</span>`
+                     : n ? `<span class="n">${n}</span>` : `<span class="f">${f}</span>`);
+    return body + (comment ? `<span class="c">${esc(comment)}</span>` : "");
+  }).join("\n");
+}
+
+let current = 0;
+function showStep(n) {
+  stop();
+  current = Math.max(0, Math.min(STEPS.length - 1, n));
+  const s = STEPS[current];
+  document.getElementById("code").innerHTML = highlight(s.code());
+  document.getElementById("codeLabel").textContent = current === 0 ? "The data" : "The code · " + s.label;
+  document.getElementById("intro").innerHTML = s.intro;
+  document.getElementById("play").disabled = !s.mode;
+  document.querySelectorAll("#steps button").forEach(b =>
+    b.setAttribute("aria-current", Number(b.dataset.step) === current ? "step" : "false"));
+  history.replaceState(null, "", "#step=" + current);
+}
+
+// ===== Playback =====
+function play() {
+  const s = STEPS[current];
+  if (!s.mode) return;
+  stop();
+  if (!ctx) ctx = new AudioContext();
+  ctx.resume();
+  session = ctx.createGain();
+  session.connect(ctx.destination);
+  const total = Number(document.getElementById("duration").value);
+  const t0 = ctx.currentTime + 0.15;
+  s.mode(t0, total);
+  animatePlayhead(t0, total);
+}
+
+function stop() {
+  if (session) { session.disconnect(); session = null; }
+  cancelAnimationFrame(frame);
+  playhead.setAttribute("visibility", "hidden");
+  document.getElementById("now").textContent = "";
+}
+
+// Readout: shows each value turning into a sound.
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+function noteName(hz) {
+  const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+  return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+function readout(i) {
+  const v = values[i];
+  if (STEPS[current].mode === playNaive) return `${years[i]}:  ${fmt(v)}  →  ${Math.round(linearHz(v))} Hz`;
+  const hz = pentatonicHz(v);
+  return `${years[i]}:  ${fmt(v)}  →  ${noteName(hz)}  (${Math.round(hz)} Hz)`;
+}
+
+// ===== Chart and playhead (visual only) =====
+const svg = document.getElementById("chart");
+const W = 800, H = 320, PAD = 44;
+const x = i => PAD + (i / (values.length - 1)) * (W - 2 * PAD);
+const y = v => H - PAD - ((v - MIN) / (MAX - MIN)) * (H - 2 * PAD);
+const NS = "http://www.w3.org/2000/svg";
+function el(name, attrs, text) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  svg.appendChild(e);
+  return e;
+}
+[-0.5, 0, 0.5, 1.0].forEach(v => {
+  el("line", { x1: PAD, x2: W - PAD, y1: y(v), y2: y(v), stroke: v === 0 ? "#8a86a8" : "#dcdaea",
+               "stroke-dasharray": v === 0 ? "5 4" : "" });
+  el("text", { x: PAD - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 13, fill: "#5b5873" },
+     (v > 0 ? "+" : "") + v.toFixed(1));
+});
+years.forEach((yr, i) => {
+  if (yr % 20 === 0) el("text", { x: x(i), y: H - PAD + 20, "text-anchor": "middle", "font-size": 13,
+                                  fill: "#5b5873" }, yr);
+});
+el("polyline", { points: values.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none",
+                 stroke: "#e2574c", "stroke-width": 2.5, "stroke-linejoin": "round" });
+const playhead = el("line", { y1: PAD / 2, y2: H - PAD, stroke: "#1d1b33", "stroke-width": 2,
+                              visibility: "hidden" });
+let frame = 0;
+function animatePlayhead(t0, total) {
+  playhead.setAttribute("visibility", "visible");
+  const tick = () => {
+    const p = (ctx.currentTime - t0) / total;
+    if (p >= 1) { stop(); return; }
+    const i = Math.max(0, Math.min(values.length - 1, Math.floor(p * values.length)));
+    playhead.setAttribute("x1", x(i));
+    playhead.setAttribute("x2", x(i));
+    document.getElementById("now").textContent = readout(i);
+    frame = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+// ===== Controls =====
+document.querySelectorAll("#steps button").forEach(b =>
+  b.addEventListener("click", () => showStep(Number(b.dataset.step))));
+document.getElementById("play").addEventListener("click", play);
+document.getElementById("stop").addEventListener("click", stop);
+const dur = document.getElementById("duration");
+dur.addEventListener("input", () => document.getElementById("durLabel").textContent = dur.value + " s");
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "BUTTON") e.target.blur();  // so Space doesn't also "click" it
+  if (e.key === "ArrowRight") showStep(current + 1);
+  if (e.key === "ArrowLeft") showStep(current - 1);
+  if (e.key === " ") { e.preventDefault(); session ? stop() : play(); }
+});
+showStep(Number((location.hash.match(/step=(\d)/) || [])[1] || 0));
+</script>
+</body>
+</html>
