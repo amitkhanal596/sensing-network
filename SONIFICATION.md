@@ -23,7 +23,7 @@ compete with touch for the reader's hands or with vision for their eyes.
 | Explorer UI | `callibration/public/explore.html` | Touch a node, hear and read its data |
 | One-shot pipeline | `sonify_pipeline.py` | Network in, STLs + sonification out |
 | Design checker | `check_design.py` | Catches unlistenable designs before you print |
-| Tests | `tests/` | 33 Python + 18 JavaScript |
+| Tests | `tests/` | 45 Python + 41 JavaScript (28 classifier + 13 audio) |
 
 ## Quick start
 

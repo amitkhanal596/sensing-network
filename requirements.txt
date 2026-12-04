@@ -18,5 +18,6 @@ pathos
 # 3D Mesh Generation & Geometry Visualization (requires Python < 3.14)
 pyvista
 
-# Watertight boolean CSG for print-ready STL parts
+# Watertight boolean CSG and mesh export for print-ready STL parts
 manifold3d
+trimesh

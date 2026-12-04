@@ -1,159 +1,177 @@
 ## A Computational Design Pipeline to Fabricate Sensing Network Physicalizations
 
-About
------
+### Quick Start (Multimodal Touch + Sound Extension)
 
-* Source code to generate a sensing network physicalization introduced in **[A Computational Design Pipeline to Fabricate Sensing Network Physicalizations](https://arxiv.org/abs/2308.04714)**, S. Sandra Bae, Takanori Fujiwara, Anders Ynnerman, Ellen Yi-Luen Do, Michael L. Rivera, and Danielle Albers Szafir.
-IEEE Transactions on Visualization and Computer Graphics, vol. 30, no. 1, pp. 913-923, Jan. 2024 (also, proc. IEEE VIS 2023).
+An extension to the Sensing Network physicalization pipeline that makes a 3D-printed conductive object *speak its data* when touched—using pitch, timbre, pulse rate, and optional speech synthesis.
 
-* Links:
-  * [Project page](https://sandrabae.github.io/sensing-network/)
-  * [Demo video](https://www.youtube.com/watch?v=WE5tL6YWOTs)
-  * [arXiv paper](https://arxiv.org/abs/2308.04714)
+```bash
+# 1. Generate printable STLs (in result/stl_data/) and a matching sonification
+python sonify_pipeline.py --network simple --flat
 
-******
+# 2. Check that the audio design is listenable before printing
+python check_design.py result/sonification.json
 
-Content
------
-* sensing_network: Python modules of the computational pipeline to design a sensing network physicalization.
-  * sensing_network/sonification: Multimodal extension that adds sound to a physicalization (see [SONIFICATION.md](SONIFICATION.md)).
-* arduino: Source code to communicate with Arduino Uno R4 (both wired and WiFi connection examples).
-* network_renderer: Web-based renderer to review a 3D network.
-* calibration: Web-based interface for calibration and sensing test. 
-* evaluation: Source code to regenerate the computational evaluation results shown in the paper.
-* tests: Tests for the sonification layer and the touch classifier.
+# 3. Start the local server, then open http://localhost:8000/explore (or /network, /calibrate)
+cd callibration && npm install && npm start
+```
 
-******
+The explorer (`/explore`) and 3D view (`/network`) work **with or without hardware attached**, so you can audition a sonification before printing.
 
-Multimodal (sound + touch) extension
------
+### Documentation Index
 
-A physicalization can be felt but not read: a reader can tell one node is
-larger, not that its betweenness is 0.57. The sonification layer adds sound as
-a response to touch, so the object carries its values as well as its shape.
+- **End Readers & Facilitators:** [One-Page Quick-Start Card](QUICK_START_CARD.md) · [Online User & Admin Manuals (D4)](https://tarheels.live/teambcomp523s2/deliverables/d4-user-manual/)
+- **Designers & Researchers:** [SONIFICATION.md](SONIFICATION.md) *(mapping rationale, identity problem, touch classifier, chart forms)* · `python sonify_pipeline.py --help`
+- **Administrators & Lab Technicians:** [Administrator Setup & Hardware Guide](#administrator-setup--hardware-guide) below · [Client Hand-Off Plan (D6)](https://tarheels.live/teambcomp523s2/deliverables/client-hand-off-plan/)
+- **Developers & Architecture:** [Design Document & Platform Selection (D2)](https://tarheels.live/teambcomp523s2/deliverables/architecture-diagram-and-system-methapor/) · [SONIFICATION.md](SONIFICATION.md)
 
-    python sonify_pipeline.py --network usage_scenario --primary degree --secondary betweenness
-    python check_design.py result/sonification.json
+---
 
-See [SONIFICATION.md](SONIFICATION.md) for the design rationale, the
-identity-ambiguity problem it solves, the improved touch classifier, and
-support for line graphs, bar charts, scatterplots, and region maps.
+### About the Upstream Project
 
-The extension is additive: the published calibration page
-(`callibration/public/index.html` and `js/main.js`) is unchanged, and the new
-interfaces are served alongside it at `/explore` and `/calibrate`.
+* Extends the pipeline introduced in **[A Computational Design Pipeline to Fabricate Sensing Network Physicalizations](https://arxiv.org/abs/2308.04714)**, S. Sandra Bae, Takanori Fujiwara, Anders Ynnerman, Ellen Yi-Luen Do, Michael L. Rivera, and Danielle Albers Szafir. IEEE Transactions on Visualization and Computer Graphics, vol. 30, no. 1, pp. 913-923, Jan. 2024 (also, proc. IEEE VIS 2023).
+* Upstream links: [Project page](https://sandrabae.github.io/sensing-network/) · [Demo video](https://www.youtube.com/watch?v=WE5tL6YWOTs) · [arXiv paper](https://arxiv.org/abs/2308.04714)
 
-    python tests/test_sonification.py   # 45 tests
-    node tests/test_classifier.mjs      # 28 tests
-    node tests/test_audio.mjs           # 13 tests
+### Repository Contents
 
-Note: the classifier and drift models are exercised against synthetic noise,
-not against readings from a printed network, and no listening study has been
-run. The perceptual defaults are conservative readings of published limits,
-not measurements of this hardware.
+* `sensing_network/`: Python modules of the computational pipeline (`flat_print.py`, `print_parts.py` for support-minimal watertight CSG STLs; `sonification/` for the multimodal audio layer).
+* `sonify_pipeline.py`: One-shot CLI turning a network or chart (`--form line|bar|scatter`) into printable STLs + `sonification.json`.
+* `check_design.py`: Pre-print listenability auditor (`[ok]`, `[warn]`, `[ERROR]`).
+* `generate_calibration_stl.py`: Generates a flat 4-feature conductive PLA resistivity calibration coupon (`result/calibration_traces.stl`).
+* `arduino/`: Wired USB (`wired_connection.ino`) and WiFi (`wifi_connection.ino`) sketches for Arduino Uno R4, plus bundled `CapacitiveSensorUnoR4` and `CapacitiveSensorUnoR3` libraries.
+* `callibration/`: Local Express + Socket.IO bridge server (`app.js`, port `8000`) serving `/explore`, `/calibrate`, `/network`, and the unchanged original `/index.html` calibration page. *(Note the double-`l` folder name from the upstream project.)*
+* `network_renderer/`: Upstream WebGL 3D network viewer.
+* `hear-a-line-chart.html`: Standalone 4-step interactive Web Audio sonification demo.
+* `tests/`: 86 automated tests (`test_sonification.py`, `test_classifier.mjs`, `test_audio.mjs`).
 
-******
+---
 
-Installation 
------
+### Administrator Setup & Hardware Guide
 
-### Requirements
-* Python3 (< 3.14: pyvista doesn't support 3.14 yet)
+Everything runs **locally on one host computer** (no cloud hosting, no database, no web-app login).
 
-* For `arduino`:
-  * Arduino Uno R4 (Uno R3 is available after minor changes)
-    - Wired connection: Either Arduino Uno R4 WiFi or Minima
-    - WiFi connection: Arduino Uno R4 WiFi
-  * Arduino IDE 2 (latest)
+#### 1. Software & Hardware Requirements
 
-* For `network_renderer`:
-  * Browser supporting JavaScript ES2015(ES6) and WebGL 2.0
-  * Internet connection (to access D3 and 3d-force-graph library)
+* **Python 3 (< 3.14):** Tested on Python **3.12** and **3.13** (`pyvista` does not support Python 3.14 yet). Packages live in `requirements.txt` (`numpy`, `scipy`, `networkx`, `scikit-learn`, `torch`, `pytorch-lightning`, `sympy`, `lcapy`, `pathos`, `pyvista`, `manifold3d`, `trimesh`).
+* **Node.js (v22 LTS recommended) & npm:** Runs `callibration/app.js` (`express`, `serialport`, `socket.io`).
+* **Arduino Hardware & IDE:**
+  * **Arduino Uno R4 WiFi** (recommended; wired or WiFi) or **Arduino Uno R4 Minima** (wired USB only).
+  * *Arduino Uno R3* is supported wired-only after installing the library linked in `arduino/libraries/CapacitiveSensorUnoR3/memo.txt` and updating the `#include` line.
+  * **Arduino IDE 2** (latest) with **"Arduino UNO R4 Boards"** installed via Boards Manager.
+  * **1 MΩ external resistor**, data-capable USB-C cable, and jumper wires / alligator clips.
+* **3D Printer & Filaments:** Multi-material FDM printer with **Conductive PLA** (nodes & resistors) and **Non-conductive PLA** (links), sliced in [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer/) or Luban.
+* **Browser:** Google Chrome (supports ES6, Web Audio API, Web Speech API, WebGL 2.0). `/network` and `network_renderer` load CDN libraries over the internet; `/`, `/calibrate`, and `/explore` use local assets.
+* **Tested Environments:** Upstream tested on macOS Sequoia + Arduino Uno R4 WiFi + Chrome; Team B tested on macOS 26.6.2 + Chrome and Windows (Python 3.13 + PowerShell).
 
-* For `calibration`: 
-  * Browser supporting JavaScript ES2015(ES6)
-  * Node.js (latest)
-  * Internet connection
+#### 2. Installation (macOS / Linux & Windows)
 
-* Note: Tested with macOS Sequoia, Arduino Uno R4 WiFi, and Google Chrome.
+**macOS / Linux:**
+```bash
+git clone https://github.com/amitkhanal596/sensing-network.git
+cd sensing-network
+python3.12 -m venv .venv          # or python3.13 (must be < 3.14)
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+cd callibration && npm install && cd ..
+```
 
-### Setup of sensing-network python module
+**Windows (PowerShell):**
+```powershell
+git clone https://github.com/amitkhanal596/sensing-network.git
+cd sensing-network
+py -3.13 -m venv .venv
+.venv\Scripts\activate            # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements.txt
+cd callibration; npm install; cd ..
+```
 
-* Install from PyPi:
+*(To install only the upstream Python library from PyPI: `pip3 install sensing-network`.)*
 
-    `pip3 install sensing-network`
+#### 3. Verify Installation (86 Automated Tests)
 
+```bash
+python tests/test_sonification.py   # 45/45 passed
+node tests/test_classifier.mjs      # 28/28 passed
+node tests/test_audio.mjs           # 13/13 passed
+```
 
-******
+#### 4. Generate, Check & 3D Print a Network
 
-Usage of Library
------
+```bash
+# Flat 4-node print (minimal supports, watertight CSG parts in result/stl_data/)
+python sonify_pipeline.py --network simple --flat
 
-* Import installed modules from python (e.g., `from sensing_network.pipeline import default_pipeline`). See `sample.py` for examples.
-  - To run sample.py from the command line, use -i option (to review a 3D network with `network_renderer`):
-    `python3 -i sample.py`
+# Or larger 3D network (e.g., 20-node usage_scenario; add --fast --skip-stl for quick iteration)
+python sonify_pipeline.py --network usage_scenario --primary degree --secondary betweenness
 
-* Detailed documentations will be released soon.
+# Audit listenability before printing
+python check_design.py result/sonification.json
+```
 
+*Note the `in_node` and `out_node` printed in the terminal summary (for the 4-node `--flat` print, these are **Node 0** and **Node 3**).*
 
-******
+**Slicing Rules (PrusaSlicer / Luban):**
+1. **Combine all three STL files (`result/stl_data/*.node.stl`, `*.link.stl`, `*.resistor.stl`) into a single print job** so parts align cleanly.
+2. Material & infill settings:
+   - `*.node.stl` — Conductive PLA, ~20% infill
+   - `*.link.stl` — Non-conductive PLA, ~90% infill
+   - `*.resistor.stl` — Conductive PLA, **100% infill**
+3. **Keep support structures out of resistor gaps**, as supports alter printed resistance.
+4. *(Optional filament check)* Run `python generate_calibration_stl.py` to print a flat conductive PLA resistivity test coupon (`result/calibration_traces.stl`).
 
-How to build a sensing network
------
+#### 5. Flash Arduino & Wire the Circuit
 
-(We are planning to provide an instruction video)
+1. Copy `arduino/libraries/CapacitiveSensorUnoR4` into your Arduino `libraries` folder (`~/Documents/Arduino/libraries` on macOS, `Documents\Arduino\libraries` on Windows).
+2. Open `arduino/wired_connection/wired_connection.ino` (recommended) or `arduino/wifi_connection/wifi_connection.ino` in **Arduino IDE 2**.
+3. Select **Board: Arduino UNO R4 WiFi** (or Minima) and the USB/COM port, then click **Upload**.
+4. **Close the Arduino Serial Monitor** after uploading so the Node.js server can open the serial port.
+5. Wire the circuit on a **wood or plastic table (never metal)**:
+   - **Arduino Pin 5 (Send)** → **1 MΩ resistor** → printed **`in_node`** (Node 0 on the 4-node flat print).
+   - **Arduino Pin 2 (Receive)** → printed **`out_node`** (Node 3 on the 4-node flat print; or `in_node` if `out_node` is unused).
 
-1. Use the computational pipeline as in sample.py to generate the information required to create a sensing network:
+#### 6. IDs & Passwords (WiFi Mode Only)
 
-        'nodes': Node IDs.
-        'links': Source and target node IDs for each link. 
-        'node_positions': 3D node positions corresponding to 'nodes' in order.
-        'node_radius': Node radius (i.e., sphere radius).
-        'link_radius': Link radius (i.e., cylinder base radius).
-        'resistor_links': Links selected as resistors.
-        'resistances': Resistances of 'resistor_links' in order.
-        'in_node': Node that should be connected to an external resistor connected to a Send pin.
-        'out_node': Node that should be connected to a Receive pin (optional to use).
-        'resistors_h_paths': Horizontal paths (xy-plane serpentine trace patterns) for the resistor embedding.
-        'resistors_v_boxes': Vertical boxes (z-direction thick lines) for the resistor embedding.
+There are no web-app accounts or passwords. For **WiFi mode** (`arduino/wifi_connection/wifi_connection.ino`):
+* Update the Uno R4 WiFi radio firmware first (see `arduino/wifi_connection/memo.txt`).
+* Default Arduino Access Point credentials: SSID `"networkphys"`, password `"sensing!"` (`192.168.4.1`, TCP port `1021`). Change both before shared/public use (each must be **8+ characters** in AP mode).
+* To join an existing WiFi router instead, set `directConnection = false`, enter your router SSID/password, and update `sensorIpAddress` in `callibration/app.js` to the IP shown in Serial Monitor.
 
-2. From the above information, generate STL files for 3D printing.
-  - output_to_stl (see sample.py) can convert the above information to a set of STL files
-    - *.node.stl: STL files for nodes (for conductive material)
-    - *.link.stl: STL files for links (for non-conductive material)
-    - *.resistor.stl: STL files for resistors (for conductive material)
-  - Or you can use output_to_json (see sample.py) to output the above information as a json file and use it to produce STL files with any CAD software (e.g., Rhino CAD with Grasshopper)
-    - For the networks shown in our paper, we used Rhino CAD to make STL files more suitabel for 3D printing (e.g., making slight blank spaces around the boundaries of link and resistor objects).
-    - We are planning to provide our grasshopper script.
+#### 7. Run the Server, Calibrate & Redeploy
 
-3. Print a network using conductive (for nodes and resistor embedding) and non-conductive materials.
-  - For example, you can use [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer/) for this preparation.
-    - Node objects (*.node.stl): conductive materials, any infill density (e.g., 20%)
-    - Link objects (*.link.stl): non-conductive materials, high infill density (e.g., 90%)
-    - Resistor objects (*.resistor.stl): conductive materials, very high infill density (e.g., 100%)
+```bash
+cd callibration
+npm start
+```
 
-4. Build an electric circuit with Arduino Uno R4
-  - Connect a resistor with large resistence (e.g., 1M ohm) to a Send pin of the Arduino and 'in_node'
-  - If using 'out_node', connect 'out_node' to Receive pin. Otherwise, connect 'in_node' to a Receive pin.
-  - Connect the Arduino to a power source
+* The terminal prints `Using serial port connection` (USB auto-detected on Windows, macOS, and Linux via official Arduino USB Vendor IDs `2341`/`2a03` or `/dev/tty.usbmodem`) or `Using TCP/IP connection` (WiFi).
+* Open **`http://localhost:8000/calibrate`**:
+  1. Set **# of nodes** (`4` for the flat print; defaults to `20`).
+  2. Set dwell time in **milliseconds** (`5000` = 5 seconds; note the label currently reads "seconds per node").
+  3. Click **Start**, do **not** touch anything during the initial baseline interval, then touch each node steadily with consistent finger grip as prompted.
+  4. Check the sigma report: **> 4 sigma** = well separated, **> 2** = usable, **≤ 2** = poorly separated. Recalibrate if a *"more than one cluster"* warning appears.
+  5. Open **`http://localhost:8000/explore`** (or **`/network`**) and click **Enable audio**.
+* **Redeploying & Backups:** Restart `npm start` whenever the Arduino is unplugged/reconnected, and recalibrate whenever the model moves to a different table or room. **Important:** All `.json` files are in `.gitignore`, so manually back up a working `callibration/public/data/config.json`.
 
-5. The electric circuit above shows a different voltage time delay at the Receive pin based on a touched node.
-  - To measure the delays, you can use souce code in `arudino` directory.
-    - Installation to Arduino: Upload `wired_connection.ino` or `wifi_connection.ino` to the Arduino via Arduino IDE
-  - For calibration among time delays and touched nodes, you can refer to souce code in `calibration` directory.
-    - Installation: move to `calibration` directory and then `npm install` in terminal.
-    - Launching: `npm start` and then access to the indicated ip address from a Web browser
-  - Note: Capacitive sensing is sensitive to various external conditions, such as human capacitance and environments (materials of a table where a network is placed). How to mitigate or effectively deal with this problem is remaining as future work.   
+#### 8. Troubleshooting FAQ
 
-******
-License
------
+* **`pyvista` fails to install:** You are on Python 3.14+. Switch to Python 3.12 or 3.13.
+* **Terminal says `Sensor not reachable via TCP` when USB is plugged in:** Check that your USB cable carries data, **close Arduino IDE's Serial Monitor**, and restart `npm start`.
+* **`Error: listen EADDRINUSE :::8000`:** `sample.py`'s preview server and `callibration/app.js` both use port `8000`—stop the other process first.
+* **Two nodes keep getting mixed up:** Move the model onto a wood/plastic surface (not metal), verify alligator clips are tight on `in_node`/`out_node`, and recalibrate with a steady, identical touch.
+* **`no config.json found` on `/explore`:** Run `/calibrate` first (or use clickable node buttons / **Simulate touches** without hardware).
+* **Why do all my nodes sound the same?** On a regular graph (like a 4-node square), every node has the same degree; the pipeline automatically adds distinct identity cues (prefix blip or distinct timbres) so every node remains distinguishable.
 
-See License.txt (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International Public License. Copyright: Takanori Fujiwara and S. Sandra Bae.)
+#### Hardware Validation Status
 
-******
-How to cite
------
+* The full touch-to-sound loop has been tested on our 4-node printed conductive network.
+* The 86 automated tests validate the classifier and drift models against **synthetic sensor noise**, and no formal human listening study has been conducted yet. Capacitive sensing remains sensitive to surface material and human capacitance.
+
+---
+
+### License
+
+See `LICENSE.txt` (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International Public License. Upstream copyright: Takanori Fujiwara and S. Sandra Bae; multimodal extension: COMP 523 Team B, 2026.)
+
+### How to Cite
 
 S. Sandra Bae, Takanori Fujiwara, Anders Ynnerman, Ellen Yi-Luen Do, Michael L. Rivera, and Danielle Albers Szafir, "A Computational Design Pipeline to Fabricate Sensing Network Physicalizations." IEEE Transactions on Visualization and Computer Graphics, vol. 30, no. 1, pp. 913-923, 2024.
-
